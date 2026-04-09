@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TBM: The Boring Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --panel: #111418;
+    --panel2: #161b22;
+    --border: #2a3140;
+    --accent: #f5a623;
+    --accent2: #e05c2a;
+    --green: #2ecc71;
+    --red: #e74c3c;
+    --blue: #3498db;
+    --text: #c8d0dc;
+    --dim: #5a6478;
+    --mono: 'Share Tech Mono', monospace;
+    --cond: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* SCANLINE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 2px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    position: relative;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -4px; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent), transparent);
+  }
+
+  .logo {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: 26px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .logo span { color: var(--accent); }
+
+  .header-info {
+    display: flex;
+    gap: 28px;
+    align-items: center;
+  }
+  .stat-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .stat-pill strong {
+    font-size: 18px;
+    font-family: var(--cond);
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-pill.danger strong { color: var(--red); }
+  .stat-pill.ok strong { color: var(--green); }
+
+  /* MAIN LAYOUT */
+  .game-wrap {
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    height: calc(100vh - 58px);
+  }
+
+  /* SIDEBAR LEFT */
+  .sidebar-left {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* MAIN AREA */
+  .main-area {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR RIGHT */
+  .sidebar-right {
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* SECTION LABELS */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    padding: 12px 16px 6px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    display: inline-block;
+    clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  }
+
+  /* TUNNEL VIEWER */
+  .tunnel-viewer {
+    flex: 1;
+    position: relative;
+    background: #07090c;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+
+  canvas#tunnel {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* CONTROL STRIP */
+  .control-strip {
+    background: var(--panel2);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--cond);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    padding: 9px 18px;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  }
+  .btn-primary:hover { background: #ffb733; transform: translateY(-1px); }
+  .btn-primary:disabled { background: #333; color: #555; cursor: not-allowed; transform: none; }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+  }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .speed-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+  input[type=range] {
+    accent-color: var(--accent);
+    width: 90px;
+  }
+
+  /* RESOURCE BARS */
+  .resource-block {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .res-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .res-label span { color: var(--text); font-size: 12px; }
+  .bar-track {
+    height: 6px;
+    background: #1c2230;
+    border-radius: 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.4s ease;
+    position: relative;
+  }
+  .bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 2px;
+    background: rgba(255,255,255,0.4);
+  }
+
+  /* SEGMENT QUEUE */
+  .segment-queue {
+    padding: 10px 16px;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .seg-block {
+    width: 28px; height: 28px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--dim);
+    transition: all 0.2s;
+    position: relative;
+  }
+  .seg-block.ready {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(46,204,113,0.08);
+  }
+  .seg-block.installing {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(245,166,35,0.12);
+    animation: pulse 0.8s infinite alternate;
+  }
+  .seg-block.empty {
+    border-color: var(--red);
+    border-style: dashed;
+  }
+
+  @keyframes pulse {
+    from { box-shadow: 0 0 0 0 rgba(245,166,35,0.4); }
+    to { box-shadow: 0 0 0 4px rgba(245,166,35,0); }
+  }
+
+  /* LOG */
+  .log-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .log-entry {
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(42,49,64,0.4);
+    display: flex;
+    gap: 8px;
+  }
+  .log-time { color: var(--dim); min-width: 38px; }
+  .log-msg { color: var(--text); }
+  .log-msg.warn { color: var(--accent); }
+  .log-msg.danger { color: var(--red); }
+  .log-msg.good { color: var(--green); }
+
+  /* EVENT CARD */
+  .event-card {
+    margin: 10px 16px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    padding: 12px;
+    position: relative;
+    display: none;
+  }
+  .event-card.active { display: block; animation: slideIn 0.3s ease; }
+  .event-card::before {
+    content: '! EVENT';
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .event-title {
+    font-family: var(--cond);
+    font-weight: 700;
+    font-size: 14px;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .event-desc {
+    font-size: 12px;
+    color: var(--dim);
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+  .event-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .choice-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 12px;
+    padding: 7px 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .choice-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .choice-cost { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* GEOLOGICAL LAYER */
+  .geo-strip {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .geo-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+  .geo-layer {
+    display: flex;
+    gap: 3px;
+    height: 20px;
+  }
+  .geo-cell {
+    flex: 1;
+    position: relative;
+  }
+  .geo-cell.clay { background: #5d4e3a; }
+  .geo-cell.rock { background: #3a4a5a; }
+  .geo-cell.sand { background: #7a6a3a; }
+  .geo-cell.water { background: #2a4a6a; }
+  .geo-cell.done { opacity: 0.3; }
+  .geo-cell.current::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--accent);
+    animation: geoFlash 0.5s infinite alternate;
+  }
+  @keyframes geoFlash { from { opacity: 1; } to { opacity: 0.3; } }
+
+  /* STATS PANEL */
+  .stat-row {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .stat-row .key { color: var(--dim); font-family: var(--mono); font-size: 10px; }
+  .stat-row .val { font-family: var(--cond); font-size: 16px; font-weight: 700; }
+  .stat-row .val.good { color: var(--green); }
+  .stat-row .val.warn { color: var(--accent); }
+  .stat-row .val.bad { color: var(--red); }
+
+  /* INTRO SCREEN */
+  #intro-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 0;
+  }
+  .intro-inner {
+    max-width: 560px;
+    width: 90%;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 40px;
+    position: relative;
+  }
+  .intro-inner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+  }
+  .intro-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+  .intro-title {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: 52px;
+    line-height: 1;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .intro-title em {
+    color: var(--accent);
+    font-style: normal;
+  }
+  .intro-sub {
+    font-size: 14px;
+    color: var(--dim);
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+  .intro-sub strong { color: var(--text); }
+  .intro-objectives {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    padding: 14px;
+    margin-bottom: 24px;
+    font-size: 12px;
+    line-height: 1.9;
+    color: var(--dim);
+  }
+  .intro-objectives span { color: var(--accent); }
+  .intro-start {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+  .corner-deco {
+    position: absolute;
+    bottom: -1px; right: -1px;
+    width: 40px; height: 40px;
+    border-bottom: 1px solid var(--accent);
+    border-right: 1px solid var(--accent);
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 10px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    z-index: 900;
+    animation: toastIn 0.3s ease;
+    max-width: 280px;
+    line-height: 1.5;
+  }
+  .toast.bad { border-left-color: var(--red); }
+  .toast.good { border-left-color: var(--green); }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* GAME OVER / WIN */
+  .end-screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(7,9,12,0.92);
+    z-index: 998;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .end-screen.show { display: flex; }
+  .end-inner {
+    max-width: 420px;
+    width: 90%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 36px;
+    text-align: center;
+    position: relative;
+  }
+  .end-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    margin-bottom: 12px;
+  }
+  .end-title {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: 42px;
+    margin-bottom: 8px;
+  }
+  .end-title.win { color: var(--green); }
+  .end-title.lose { color: var(--red); }
+  .end-stats { font-size: 13px; color: var(--dim); margin-bottom: 24px; line-height: 1.8; }
+
+  /* SCROLL */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .order-btn {
+    margin: 0 16px 10px;
+    width: calc(100% - 32px);
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  /* SMALL SCREENS */
+  @media (max-width: 900px) {
+    .game-wrap {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+      height: auto;
+    }
+    .sidebar-left, .sidebar-right { max-height: 280px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro-screen">
+  <div class="intro-inner">
+    <div class="intro-tag">Building Production Systems — Educational Sim</div>
+    <div class="intro-title">TBM:<br><em>The Boring</em><br>Game</div>
+    <p class="intro-sub">You are the production manager of a <strong>Tunnel Boring Machine</strong> operation. The TBM never stops — and neither do your problems.</p>
+    <div class="intro-objectives">
+      <span>OBJECTIVES</span><br>
+      ↳ Bore 500m of tunnel to complete the project<br>
+      ↳ Keep segment stock above zero — machine starvation = collapse<br>
+      ↳ Manage budget, geology & PESTEL events<br>
+      ↳ Sell spoil for circular economy bonus income
+    </div>
+    <button class="btn btn-primary intro-start" onclick="startGame()">INITIALISE BORING SEQUENCE</button>
+    <div class="corner-deco"></div>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div class="end-screen" id="end-screen">
+  <div class="end-inner">
+    <div class="end-label" id="end-label">OPERATION STATUS</div>
+    <div class="end-title" id="end-title">—</div>
+    <div class="end-stats" id="end-stats"></div>
+    <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="location.reload()">RESTART OPERATION</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">TBM: <span>The Boring Game</span></div>
+  <div class="header-info">
+    <div class="stat-pill" id="hp-pill">
+      <span>MACHINE HEALTH</span>
+      <strong id="hp-val">100%</strong>
+    </div>
+    <div class="stat-pill">
+      <span>BUDGET (M€)</span>
+      <strong id="budget-val">12.0</strong>
+    </div>
+    <div class="stat-pill">
+      <span>PROGRESS</span>
+      <strong id="progress-val">0m / 500m</strong>
+    </div>
+  </div>
+</header>
+
+<!-- GAME WRAP -->
+<div class="game-wrap">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar-left">
+    <div class="section-label">Resources</div>
+
+    <div class="resource-block">
+      <div class="res-label">SEGMENT STOCK <span id="seg-count">8 / 12</span></div>
+      <div class="bar-track"><div class="bar-fill" id="seg-bar" style="width:66%; background: var(--green);"></div></div>
+    </div>
+
+    <div class="resource-block">
+      <div class="res-label">FOAM / GREASE <span id="foam-count">100%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="foam-bar" style="width:100%; background: var(--blue);"></div></div>
+    </div>
+
+    <div class="resource-block">
+      <div class="res-label">CUTTER WEAR <span id="cutter-val">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="cutter-bar" style="width:0%; background: var(--accent2);"></div></div>
+    </div>
+
+    <div class="section-label">Segment Queue</div>
+    <div class="segment-queue" id="seg-queue"></div>
+
+    <button class="btn btn-secondary order-btn" id="order-btn" onclick="orderSegments()">ORDER SEGMENTS (−0.5M€)</button>
+    <button class="btn btn-secondary order-btn" onclick="refillFoam()">REFILL FOAM (−0.2M€)</button>
+    <button class="btn btn-secondary order-btn" onclick="replaceCutters()">REPLACE CUTTERS (−0.8M€)</button>
+    <button class="btn btn-secondary order-btn" onclick="sellSpoil()">SELL SPOIL (+0.3M€)</button>
+
+    <div class="section-label">Geology Ahead</div>
+    <div class="geo-strip">
+      <div class="geo-label">Next 20 sections:</div>
+      <div class="geo-layer" id="geo-layer"></div>
+      <div style="display:flex; gap:8px; margin-top:6px; font-family:var(--mono); font-size:9px; color:var(--dim);">
+        <span style="color:#8a6e52">■ CLAY</span>
+        <span style="color:#5a7a9a">■ ROCK</span>
+        <span style="color:#9a8a52">■ SAND</span>
+        <span style="color:#4a7aaa">■ WATER</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-area">
+    <div class="tunnel-viewer">
+      <canvas id="tunnel"></canvas>
+    </div>
+    <div class="control-strip">
+      <button class="btn btn-primary" id="bore-btn" onclick="toggleBoring()">▶ START BORING</button>
+      <button class="btn btn-danger" onclick="emergencyStop()">■ E-STOP</button>
+      <div class="speed-control">
+        <span class="speed-label">SPEED</span>
+        <input type="range" id="speed-slider" min="1" max="5" value="2">
+        <span class="speed-label" id="speed-label">×2</span>
+      </div>
+      <div style="margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--dim);">
+        CYCLE: <span id="cycle-val" style="color:var(--accent);">0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div class="sidebar-right">
+    <div class="section-label">Event Console</div>
+    <div class="event-card" id="event-card">
+      <div class="event-title" id="event-title"></div>
+      <div class="event-desc" id="event-desc"></div>
+      <div class="event-choices" id="event-choices"></div>
+    </div>
+
+    <div class="section-label">Operations Log</div>
+    <div class="log-area" id="log-area"></div>
+
+    <div class="section-label">KPIs</div>
+    <div class="stat-row">
+      <span class="key">ADVANCE RATE</span>
+      <span class="val" id="kpi-rate">— m/day</span>
+    </div>
+    <div class="stat-row">
+      <span class="key">DOWNTIME CYCLES</span>
+      <span class="val" id="kpi-downtime">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="key">SPOIL SOLD (M€)</span>
+      <span class="val good" id="kpi-spoil">0.0</span>
+    </div>
+    <div class="stat-row">
+      <span class="key">BUDGET RISK</span>
+      <span class="val" id="kpi-risk">LOW</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// GAME STATE
+// ============================================================
+const GS = {
+  boring: false,
+  progress: 0,
+  target: 500,
+  budget: 12.0,
+  hp: 100,
+  segments: 8,
+  maxSegments: 12,
+  foam: 100,
+  cutterWear: 0,
+  cycle: 0,
+  downtime: 0,
+  spoilIncome: 0,
+  spoilStock: 0,
+  speed: 2,
+  eventActive: false,
+  tickInterval: null,
+  tickRate: 800,
+
+  // Geology (100 sections for 500m)
+  geology: [],
+  geoPos: 0,
+
+  advanceThisCycle: 0,
+  totalRates: [],
+};
+
+const GEO_TYPES = [
+  { id: 'clay',  label: 'CLAY',  color: '#5d4e3a', speedMul: 1.0, foamUse: 1.5, wearRate: 0.8 },
+  { id: 'rock',  label: 'ROCK',  color: '#3a4a5a', speedMul: 0.5, foamUse: 0.5, wearRate: 2.5 },
+  { id: 'sand',  label: 'SAND',  color: '#7a6a3a', speedMul: 1.2, foamUse: 2.0, wearRate: 0.6 },
+  { id: 'water', label: 'WATER', color: '#2a4a6a', speedMul: 0.7, foamUse: 3.0, wearRate: 1.2 },
+];
+
+const EVENTS = [
+  {
+    id: 'protest', title: 'Surface Protest',
+    desc: 'Residents above complain about vibration. Local municipality is threatening to halt permits.',
+    pestel: 'SOCIAL / LEGAL',
+    choices: [
+      { label: 'Slow down (−1 speed for 10 cycles)', cost: 'TIME', effect: (g) => { g.speed = Math.max(1, g.speed - 1); addLog('Speed reduced to comply with noise ordinance.', 'warn'); } },
+      { label: 'Pay community fund', cost: '−0.6M€', effect: (g) => { g.budget -= 0.6; addLog('Community fund payment approved.', 'warn'); } },
+    ]
+  },
+  {
+    id: 'steel', title: 'Steel Price Spike',
+    desc: 'Global commodity disruption — reinforcement steel up 22%. Segment costs affected.',
+    pestel: 'ECONOMIC',
+    choices: [
+      { label: 'Absorb cost increase', cost: '−0.9M€', effect: (g) => { g.budget -= 0.9; addLog('Steel price increase absorbed.', 'warn'); } },
+      { label: 'Switch to fibre-reinforced (delay)', cost: 'TIME', effect: (g) => { addLog('Switching to SFRC segments — 5-cycle delay.', 'warn'); } },
+    ]
+  },
+  {
+    id: 'operator', title: 'Key Operator Ill',
+    desc: 'Chief TBM operator is absent. Replacement is less experienced — errors likely.',
+    pestel: 'SOCIAL',
+    choices: [
+      { label: 'Fly in specialist', cost: '−0.4M€', effect: (g) => { g.budget -= 0.4; addLog('Specialist operator flown in.', 'good'); } },
+      { label: 'Continue with junior', cost: 'RISK', effect: (g) => { g.hp -= 8; addLog('Junior operator error — machine health −8%.', 'danger'); } },
+    ]
+  },
+  {
+    id: 'discovery', title: 'Archaeological Find',
+    desc: 'Sensors detect underground anomaly — possible archaeological significance.',
+    pestel: 'LEGAL / SOCIAL',
+    choices: [
+      { label: 'Halt & notify authorities', cost: 'TIME', effect: (g) => { addLog('Boring halted — archaeologists notified.', 'warn'); } },
+      { label: 'Reroute 3m (costly)', cost: '−1.1M€', effect: (g) => { g.budget -= 1.1; addLog('Micro-reroute completed.', 'good'); } },
+    ]
+  },
+  {
+    id: 'breakdown', title: 'Cutterhead Bearing Fault',
+    desc: 'Vibration anomaly detected in main bearing. Continued operation risks catastrophic failure.',
+    pestel: 'TECHNICAL',
+    choices: [
+      { label: 'Emergency repair', cost: '−1.3M€', effect: (g) => { g.budget -= 1.3; g.hp = Math.min(100, g.hp + 15); addLog('Emergency bearing repair. HP restored.', 'good'); } },
+      { label: 'Reduce speed & monitor', cost: 'RISK', effect: (g) => { g.speed = Math.max(1, g.speed - 1); g.hp -= 5; addLog('Operating at reduced speed. Risk elevated.', 'warn'); } },
+    ]
+  },
+  {
+    id: 'subsidy', title: 'EU Infrastructure Grant',
+    desc: 'A sustainability bonus approved for low-carbon boring methods.',
+    pestel: 'POLITICAL / ECONOMIC',
+    choices: [
+      { label: 'Accept grant', cost: '+0.8M€', effect: (g) => { g.budget += 0.8; addLog('EU grant received! Budget increased.', 'good'); } },
+      { label: 'Decline (no audit)', cost: 'NONE', effect: (g) => { addLog('Grant declined. Audit avoided.', 'warn'); } },
+    ]
+  },
+  {
+    id: 'water', title: 'Groundwater Inflow',
+    desc: 'Unexpected water inflow at current heading. Face pressure instability risk.',
+    pestel: 'TECHNICAL / ENVIRONMENTAL',
+    choices: [
+      { label: 'Increase face pressure', cost: '−0.3M€', effect: (g) => { g.budget -= 0.3; addLog('Face pressure adjusted. Inflow controlled.', 'good'); } },
+      { label: 'Emergency grouting', cost: '−0.7M€', effect: (g) => { g.budget -= 0.7; g.hp = Math.min(100, g.hp + 5); addLog('Ground grouted. Safe to proceed.', 'good'); } },
+    ]
+  },
+];
+
+// ============================================================
+// CANVAS
+// ============================================================
+const canvas = document.getElementById('tunnel');
+const ctx = canvas.getContext('2d');
+let animFrame;
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+
+function drawTunnel() {
+  resizeCanvas();
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Background
+  ctx.fillStyle = '#07090c';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(42,49,64,0.4)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+  const cy = h / 2;
+  const radius = h * 0.32;
+
+  // Ground layers
+  const geo = GEO_TYPES.find(g => g.id === (GS.geology[GS.geoPos] || 'clay'));
+  ctx.fillStyle = geo ? geo.color + '33' : '#5d4e3a33';
+  ctx.fillRect(0, cy - radius - 20, w, (radius + 20) * 2);
+
+  // Progress line
+  const pct = GS.progress / GS.target;
+  const pxDone = pct * w;
+  ctx.fillStyle = '#0d1219';
+  ctx.fillRect(0, cy - radius, pxDone, radius * 2);
+
+  // Segments drawn
+  const segW = 18;
+  const segGap = 4;
+  const totalSegW = segW + segGap;
+  const numSegs = Math.floor(pxDone / totalSegW);
+  for (let i = 0; i < numSegs; i++) {
+    const sx = i * totalSegW;
+    if (sx + segW > pxDone) break;
+    ctx.fillStyle = '#1a2535';
+    ctx.fillRect(sx, cy - radius + 2, segW, radius * 2 - 4);
+    ctx.strokeStyle = '#2a3a50';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx, cy - radius + 2, segW, radius * 2 - 4);
+    // reinforcement lines
+    ctx.strokeStyle = '#1e2e42';
+    for (let j = 4; j < radius * 2 - 4; j += 8) {
+      ctx.beginPath(); ctx.moveTo(sx + 2, cy - radius + j); ctx.lineTo(sx + segW - 2, cy - radius + j); ctx.stroke();
+    }
+  }
+
+  // TBM body
+  const tbmX = pxDone;
+  const tbmLen = 60;
+  const tbmH = radius * 1.9;
+
+  // Body gradient
+  const grad = ctx.createLinearGradient(tbmX - tbmLen, cy - tbmH/2, tbmX, cy + tbmH/2);
+  grad.addColorStop(0, '#1a2535');
+  grad.addColorStop(0.5, '#243040');
+  grad.addColorStop(1, '#1a2535');
+  ctx.fillStyle = grad;
+  ctx.fillRect(tbmX - tbmLen, cy - tbmH / 2, tbmLen, tbmH);
+  ctx.strokeStyle = '#3a5070';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(tbmX - tbmLen, cy - tbmH / 2, tbmLen, tbmH);
+
+  // Detail lines on body
+  ctx.strokeStyle = '#2a4060';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const lx = tbmX - tbmLen + (tbmLen / 4) * i;
+    ctx.beginPath(); ctx.moveTo(lx, cy - tbmH/2 + 4); ctx.lineTo(lx, cy + tbmH/2 - 4); ctx.stroke();
+  }
+
+  // Cutterhead (circle)
+  const chX = tbmX + 2;
+  const chR = radius;
+  ctx.beginPath();
+  ctx.arc(chX, cy, chR, 0, Math.PI * 2);
+  const chGrad = ctx.createRadialGradient(chX, cy, 0, chX, cy, chR);
+  chGrad.addColorStop(0, '#4a5a70');
+  chGrad.addColorStop(0.6, '#2a3a50');
+  chGrad.addColorStop(1, '#1a2535');
+  ctx.fillStyle = chGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#5a7a9a';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Cutter arms (rotating)
+  const now = Date.now();
+  const rot = GS.boring ? (now / (1200 / GS.speed)) : 0;
+  ctx.save();
+  ctx.translate(chX, cy);
+  ctx.rotate(rot);
+  for (let arm = 0; arm < 6; arm++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.strokeStyle = '#7a9aba';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, chR - 6); ctx.stroke();
+    ctx.fillStyle = '#f5a623';
+    ctx.beginPath(); ctx.arc(0, chR - 8, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // Center hub
+  ctx.rotate(0);
+  ctx.fillStyle = '#f5a623';
+  ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Spoil trail (particles)
+  if (GS.boring) {
+    for (let i = 0; i < 12; i++) {
+      const px = tbmX + 10 + Math.sin(now / 100 + i) * 20;
+      const py = cy + (Math.random() - 0.5) * chR * 1.5;
+      ctx.fillStyle = `rgba(${geo ? hexToRgb(geo.color) : '93,78,58'},${0.3 + Math.random() * 0.4})`;
+      ctx.beginPath(); ctx.arc(px, py, 2 + Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Progress bar at bottom
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, h - 18, w, 18);
+  ctx.fillStyle = `hsl(${120 * pct}, 70%, 40%)`;
+  ctx.fillRect(0, h - 18, w * pct, 18);
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold 10px 'Share Tech Mono'`;
+  ctx.fillText(`${Math.round(pct * 100)}% — ${Math.round(GS.progress)}m / ${GS.target}m`, 8, h - 5);
+
+  animFrame = requestAnimationFrame(drawTunnel);
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+// ============================================================
+// GAME LOGIC
+// ============================================================
+function generateGeology() {
+  const types = GEO_TYPES.map(g => g.id);
+  for (let i = 0; i < 100; i++) {
+    if (Math.random() < 0.7 && i > 0) GS.geology.push(GS.geology[i-1]); // continuity
+    else GS.geology.push(types[Math.floor(Math.random() * types.length)]);
+  }
+}
+
+function renderGeoLayer() {
+  const el = document.getElementById('geo-layer');
+  el.innerHTML = '';
+  const start = GS.geoPos;
+  const end = Math.min(start + 20, GS.geology.length);
+  for (let i = start; i < end; i++) {
+    const geo = GEO_TYPES.find(g => g.id === GS.geology[i]);
+    const cell = document.createElement('div');
+    cell.className = 'geo-cell ' + (i < GS.geoPos ? 'done ' : '') + geo.id + (i === GS.geoPos ? ' current' : '');
+    cell.style.background = geo.color;
+    cell.title = geo.label;
+    el.appendChild(cell);
+  }
+}
+
+function renderSegQueue() {
+  const el = document.getElementById('seg-queue');
+  el.innerHTML = '';
+  for (let i = 0; i < GS.maxSegments; i++) {
+    const b = document.createElement('div');
+    b.className = 'seg-block ' + (i < GS.segments ? 'ready' : 'empty');
+    b.textContent = i < GS.segments ? '▣' : '·';
+    if (i === 0 && GS.boring && GS.segments > 0) b.className = 'seg-block installing';
+    el.appendChild(b);
+  }
+}
+
+function updateUI() {
+  // Header
+  document.getElementById('hp-val').textContent = Math.round(GS.hp) + '%';
+  document.getElementById('budget-val').textContent = GS.budget.toFixed(1);
+  document.getElementById('progress-val').textContent = Math.round(GS.progress) + 'm / ' + GS.target + 'm';
+
+  const hpPill = document.getElementById('hp-pill');
+  hpPill.className = 'stat-pill ' + (GS.hp < 30 ? 'danger' : GS.hp > 70 ? 'ok' : '');
+
+  // Bars
+  const segPct = (GS.segments / GS.maxSegments) * 100;
+  const segBar = document.getElementById('seg-bar');
+  segBar.style.width = segPct + '%';
+  segBar.style.background = segPct < 25 ? 'var(--red)' : segPct < 50 ? 'var(--accent)' : 'var(--green)';
+  document.getElementById('seg-count').textContent = GS.segments + ' / ' + GS.maxSegments;
+
+  const foamBar = document.getElementById('foam-bar');
+  foamBar.style.width = GS.foam + '%';
+  foamBar.style.background = GS.foam < 25 ? 'var(--red)' : GS.foam < 50 ? 'var(--accent)' : 'var(--blue)';
+  document.getElementById('foam-count').textContent = Math.round(GS.foam) + '%';
+
+  document.getElementById('cutter-bar').style.width = GS.cutterWear + '%';
+  document.getElementById('cutter-val').textContent = Math.round(GS.cutterWear) + '%';
+
+  document.getElementById('cycle-val').textContent = GS.cycle;
+
+  // KPIs
+  const avgRate = GS.totalRates.length ? (GS.totalRates.reduce((a, b) => a + b) / GS.totalRates.length).toFixed(1) : '—';
+  document.getElementById('kpi-rate').textContent = avgRate + ' m/cycle';
+  document.getElementById('kpi-rate').className = 'val ' + (avgRate < 2 ? 'warn' : 'good');
+  document.getElementById('kpi-downtime').textContent = GS.downtime;
+  document.getElementById('kpi-downtime').className = 'val ' + (GS.downtime > 10 ? 'bad' : GS.downtime > 5 ? 'warn' : 'good');
+  document.getElementById('kpi-spoil').textContent = GS.spoilIncome.toFixed(1);
+
+  const risk = GS.budget < 2 ? 'CRITICAL' : GS.budget < 5 ? 'HIGH' : GS.budget < 8 ? 'MODERATE' : 'LOW';
+  document.getElementById('kpi-risk').textContent = risk;
+  document.getElementById('kpi-risk').className = 'val ' + (risk === 'CRITICAL' ? 'bad' : risk === 'HIGH' ? 'warn' : risk === 'MODERATE' ? 'warn' : 'good');
+
+  renderSegQueue();
+  renderGeoLayer();
+}
+
+function addLog(msg, type = '') {
+  const log = document.getElementById('log-area');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  const t = document.createElement('span');
+  t.className = 'log-time';
+  t.textContent = 'C' + String(GS.cycle).padStart(3, '0');
+  const m = document.createElement('span');
+  m.className = 'log-msg ' + type;
+  m.textContent = msg;
+  entry.appendChild(t);
+  entry.appendChild(m);
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 60) log.removeChild(log.lastChild);
+}
+
+function showToast(msg, type = '') {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ============================================================
+// TICK
+// ============================================================
+function tick() {
+  if (!GS.boring || GS.eventActive) return;
+
+  GS.cycle++;
+
+  const geoId = GS.geology[GS.geoPos] || 'clay';
+  const geo = GEO_TYPES.find(g => g.id === geoId);
+
+  // Check consumables
+  if (GS.segments <= 0) {
+    stopBoring();
+    GS.downtime++;
+    addLog('SEGMENT STARVATION — TBM halted!', 'danger');
+    showToast('⚠ No segments! Order immediately.', 'bad');
+    return;
+  }
+  if (GS.foam < 5) {
+    addLog('Low foam — face pressure risk!', 'warn');
+  }
+  if (GS.cutterWear >= 100) {
+    stopBoring();
+    GS.downtime++;
+    addLog('CUTTER FAILURE — replace cutters!', 'danger');
+    showToast('⚠ Cutters destroyed! Replace now.', 'bad');
+    return;
+  }
+
+  // Advance
+  const advance = (GS.speed * geo.speedMul) * 1.0;
+  GS.progress = Math.min(GS.target, GS.progress + advance);
+  GS.totalRates.push(advance);
+  if (GS.totalRates.length > 50) GS.totalRates.shift();
+
+  // Consume
+  GS.segments = Math.max(0, GS.segments - 0.2);
+  GS.foam = Math.max(0, GS.foam - geo.foamUse * 0.5);
+  GS.cutterWear = Math.min(100, GS.cutterWear + geo.wearRate * 0.3);
+  GS.hp = Math.max(0, GS.hp - 0.05);
+  GS.spoilStock += advance * 0.8;
+
+  // Geo advance
+  const newGeoPos = Math.floor((GS.progress / GS.target) * GS.geology.length);
+  if (newGeoPos > GS.geoPos) {
+    GS.geoPos = newGeoPos;
+    const newGeo = GEO_TYPES.find(g => g.id === GS.geology[GS.geoPos]);
+    if (newGeo) addLog('Geology change → ' + newGeo.label, 'warn');
+  }
+
+  // Random events
+  if (Math.random() < 0.04 && !GS.eventActive) triggerRandomEvent();
+
+  // Periodic log
+  if (GS.cycle % 5 === 0) addLog(`Advance +${advance.toFixed(1)}m | Segs: ${Math.round(GS.segments)} | Foam: ${Math.round(GS.foam)}%`, '');
+
+  // Checks
+  if (GS.budget <= 0) { endGame(false, 'BUDGET DEPLETED'); return; }
+  if (GS.hp <= 0) { endGame(false, 'TBM DESTROYED'); return; }
+  if (GS.progress >= GS.target) { endGame(true); return; }
+
+  updateUI();
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function toggleBoring() {
+  if (GS.boring) stopBoring();
+  else startBoring();
+}
+
+function startBoring() {
+  if (GS.segments <= 0) { showToast('Cannot start — no segments!', 'bad'); return; }
+  if (GS.hp <= 0) { showToast('TBM health critical!', 'bad'); return; }
+  GS.boring = true;
+  document.getElementById('bore-btn').textContent = '⏸ PAUSE BORING';
+  addLog('Boring sequence initiated.', 'good');
+  clearInterval(GS.tickInterval);
+  GS.tickInterval = setInterval(tick, GS.tickRate);
+}
+
+function stopBoring() {
+  GS.boring = false;
+  document.getElementById('bore-btn').textContent = '▶ START BORING';
+  clearInterval(GS.tickInterval);
+}
+
+function emergencyStop() {
+  stopBoring();
+  GS.hp = Math.max(0, GS.hp - 3);
+  addLog('EMERGENCY STOP executed. Machine health −3%.', 'danger');
+  showToast('E-Stop activated.', 'bad');
+  updateUI();
+}
+
+document.getElementById('speed-slider').addEventListener('input', function() {
+  GS.speed = parseInt(this.value);
+  document.getElementById('speed-label').textContent = '×' + GS.speed;
+  if (GS.boring) { clearInterval(GS.tickInterval); GS.tickInterval = setInterval(tick, GS.tickRate); }
+});
+
+function orderSegments() {
+  if (GS.budget < 0.5) { showToast('Insufficient budget!', 'bad'); return; }
+  GS.budget -= 0.5;
+  GS.segments = Math.min(GS.maxSegments, GS.segments + 4);
+  addLog('Segment order placed (+4). Budget −0.5M€', 'good');
+  showToast('Segments delivered.', 'good');
+  updateUI();
+}
+
+function refillFoam() {
+  if (GS.budget < 0.2) { showToast('Insufficient budget!', 'bad'); return; }
+  GS.budget -= 0.2;
+  GS.foam = Math.min(100, GS.foam + 50);
+  addLog('Foam/grease restocked. Budget −0.2M€', 'good');
+  updateUI();
+}
+
+function replaceCutters() {
+  if (GS.budget < 0.8) { showToast('Insufficient budget!', 'bad'); return; }
+  GS.budget -= 0.8;
+  GS.cutterWear = 0;
+  GS.hp = Math.min(100, GS.hp + 5);
+  addLog('Cutter replacement complete. Budget −0.8M€', 'good');
+  showToast('Cutters replaced. Wear reset.', 'good');
+  updateUI();
+}
+
+function sellSpoil() {
+  if (GS.spoilStock < 10) { showToast('Not enough spoil to sell!', 'bad'); return; }
+  GS.budget += 0.3;
+  GS.spoilIncome += 0.3;
+  GS.spoilStock = 0;
+  addLog('Spoil sold to brick factory. +0.3M€ (Circular Economy)', 'good');
+  showToast('♻ Spoil sold! Circular economy bonus.', 'good');
+  updateUI();
+}
+
+// ============================================================
+// EVENTS
+// ============================================================
+function triggerRandomEvent() {
+  const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+  GS.eventActive = true;
+  stopBoring();
+
+  document.getElementById('event-title').textContent = ev.title;
+  document.getElementById('event-desc').innerHTML = `<strong style="color:var(--accent);font-size:10px;font-family:var(--mono)">PESTEL: ${ev.pestel}</strong><br>${ev.desc}`;
+
+  const choicesEl = document.getElementById('event-choices');
+  choicesEl.innerHTML = '';
+  ev.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span>${ch.label}</span><span class="choice-cost">${ch.cost}</span>`;
+    btn.onclick = () => {
+      ch.effect(GS);
+      dismissEvent();
+    };
+    choicesEl.appendChild(btn);
+  });
+
+  document.getElementById('event-card').classList.add('active');
+  addLog(`EVENT: ${ev.title}`, 'warn');
+  showToast('⚡ New event requires decision!', '');
+}
+
+function dismissEvent() {
+  document.getElementById('event-card').classList.remove('active');
+  GS.eventActive = false;
+  updateUI();
+}
+
+// ============================================================
+// END
+// ============================================================
+function endGame(win, reason = '') {
+  stopBoring();
+  const screen = document.getElementById('end-screen');
+  screen.classList.add('show');
+  document.getElementById('end-label').textContent = win ? 'PROJECT COMPLETE' : 'OPERATION FAILED — ' + reason;
+  document.getElementById('end-title').textContent = win ? 'BREAKTHROUGH!' : 'ABORT';
+  document.getElementById('end-title').className = 'end-title ' + (win ? 'win' : 'lose');
+  document.getElementById('end-stats').innerHTML =
+    `Progress: ${Math.round(GS.progress)}m / ${GS.target}m<br>
+     Budget remaining: ${GS.budget.toFixed(1)}M€<br>
+     Cycles: ${GS.cycle}<br>
+     Downtime events: ${GS.downtime}<br>
+     Spoil income: ${GS.spoilIncome.toFixed(1)}M€<br>
+     ${win ? '✅ Tunnel complete. Target achieved.' : '❌ ' + reason}`;
+}
+
+// ============================================================
+// START
+// ============================================================
+function startGame() {
+  document.getElementById('intro-screen').style.display = 'none';
+  generateGeology();
+  updateUI();
+  drawTunnel();
+  addLog('System online. TBM ready for deployment.', 'good');
+  addLog('Geology survey loaded. 100 sections ahead.', '');
+  addLog('Budget: 12.0M€. Target: 500m.', '');
+}
+</script>
+</body>
+</html>
